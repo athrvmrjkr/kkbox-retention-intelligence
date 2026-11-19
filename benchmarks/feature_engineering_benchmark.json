@@ -1,0 +1,38 @@
+{
+  "pipeline_phase": "Phase 2: Domain Feature Engineering",
+  "timestamp": "2026-11-19T00:50:53.851868+00:00",
+  "execution_time_seconds": 0.1019,
+  "total_rows": 50000,
+  "total_features": 23,
+  "feature_names": [
+    "city",
+    "registered_via",
+    "gender_clean",
+    "age_imputed",
+    "is_age_outlier",
+    "tenure_days",
+    "tx_frequency",
+    "tx_monetary_total",
+    "tx_arpu_mean",
+    "tx_discount_elasticity_mean",
+    "auto_renew_ratio",
+    "latest_is_auto_renew",
+    "has_previously_cancelled",
+    "latest_plan_is_short_term",
+    "days_since_last_tx",
+    "days_until_expiration",
+    "mean_daily_secs_30d",
+    "mean_daily_secs_7d",
+    "usage_velocity_7_30",
+    "active_days_30d",
+    "inactivity_days_30d",
+    "completion_ratio_30d",
+    "diversity_ratio_30d"
+  ],
+  "target_distribution": {
+    "retained_0": 44609,
+    "churned_1": 5391
+  },
+  "compression": "snappy",
+  "file_format": "apache_parquet"
+}
