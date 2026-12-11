@@ -1,0 +1,65 @@
+{
+  "evaluation_phase": "Phase 3: Out-of-Time Evaluation & Cost-Utility Optimization",
+  "timestamp": "2026-12-11T13:51:43.179292+00:00",
+  "oot_test_rows": 10000,
+  "oot_churn_prevalence": 0.1301,
+  "baseline_logistic_regression": {
+    "pr_auc": 0.7228,
+    "roc_auc": 0.9309,
+    "brier_score": 0.1099
+  },
+  "raw_lightgbm_goss": {
+    "pr_auc": 0.7492,
+    "roc_auc": 0.9382,
+    "brier_score": 0.0874
+  },
+  "calibrated_lightgbm_goss": {
+    "pr_auc": 0.7332,
+    "pr_auc_95_ci": [
+      0.7135,
+      0.7535
+    ],
+    "roc_auc": 0.9378,
+    "brier_score": 0.0604,
+    "brier_reduction_pct": 30.88
+  },
+  "cost_utility_optimization": {
+    "optimal_threshold_t_star": 0.14,
+    "max_net_retained_profit": 53925.0,
+    "profit_at_default_0_50": 37731.0,
+    "profit_treat_everyone": -48522.0,
+    "profit_lift_vs_default_0_50": 16194.0
+  },
+  "slice_error_analysis": {
+    "auto_renew_off (involuntary_risk)": {
+      "count": 2397,
+      "churn_rate": 0.3638,
+      "pr_auc": 0.8145,
+      "brier_score": 0.148
+    },
+    "auto_renew_on": {
+      "count": 7603,
+      "churn_rate": 0.0564,
+      "pr_auc": 0.5823,
+      "brier_score": 0.0328
+    },
+    "short_term_30d_plan": {
+      "count": 7950,
+      "churn_rate": 0.1572,
+      "pr_auc": 0.7512,
+      "brier_score": 0.0704
+    },
+    "long_term_180d_plan": {
+      "count": 2050,
+      "churn_rate": 0.0249,
+      "pr_auc": 0.2412,
+      "brier_score": 0.0216
+    },
+    "velocity_drop (<0.35)": {
+      "count": 1587,
+      "churn_rate": 0.3894,
+      "pr_auc": 0.88,
+      "brier_score": 0.1146
+    }
+  }
+}
