@@ -1,0 +1,12 @@
+.git/
+.venv/
+.agents/
+.rederive/
+.pytest_cache/
+__pycache__/
+*.pyc
+data/raw/
+notebooks/
+benchmarks/
+devnotes.txt
+*.log

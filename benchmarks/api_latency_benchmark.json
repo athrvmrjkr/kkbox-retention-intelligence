@@ -1,0 +1,20 @@
+{
+  "benchmark_phase": "Phase 5: FastAPI Serving & TreeSHAP Latency SLA",
+  "timestamp": "2026-12-11T13:52:09.762956+00:00",
+  "requests_per_endpoint": 250,
+  "sla_target_p95_ms": 45.0,
+  "post_predict_payload": {
+    "p50_ms": 5.195,
+    "p90_ms": 6.349,
+    "p95_ms": 7.705,
+    "p99_ms": 10.545,
+    "sla_met": true
+  },
+  "get_predict_cached_customer": {
+    "p50_ms": 5.703,
+    "p90_ms": 6.92,
+    "p95_ms": 7.876,
+    "p99_ms": 9.431,
+    "sla_met": true
+  }
+}
