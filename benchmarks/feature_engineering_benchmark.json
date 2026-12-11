@@ -1,13 +1,18 @@
 {
-  "pipeline_phase": "Phase 2: Domain Feature Engineering",
-  "timestamp": "2026-11-19T00:50:53.851868+00:00",
-  "execution_time_seconds": 0.1019,
+  "pipeline_phase": "Phase 2: Streaming Domain Feature Engineering",
+  "timestamp": "2026-12-11T13:51:22.231589+00:00",
+  "execution_time_seconds": 0.5797,
+  "feature_compute_seconds_50k": 0.4856,
   "total_rows": 50000,
-  "total_features": 23,
+  "train_split_rows": 40000,
+  "val_split_rows": 10000,
+  "oot_test_rows": 10000,
+  "total_features": 26,
   "feature_names": [
     "city",
+    "city_freq",
     "registered_via",
-    "gender_clean",
+    "gender_encoded",
     "age_imputed",
     "is_age_outlier",
     "tenure_days",
@@ -17,6 +22,7 @@
     "tx_discount_elasticity_mean",
     "auto_renew_ratio",
     "latest_is_auto_renew",
+    "auto_renew_volatility",
     "has_previously_cancelled",
     "latest_plan_is_short_term",
     "days_since_last_tx",
@@ -27,11 +33,13 @@
     "active_days_30d",
     "inactivity_days_30d",
     "completion_ratio_30d",
-    "diversity_ratio_30d"
+    "diversity_ratio_30d",
+    "proxy_tnps_score"
   ],
+  "fitted_train_median_age": 32.0,
   "target_distribution": {
-    "retained_0": 44609,
-    "churned_1": 5391
+    "retained_0": 43656,
+    "churned_1": 6344
   },
   "compression": "snappy",
   "file_format": "apache_parquet"
