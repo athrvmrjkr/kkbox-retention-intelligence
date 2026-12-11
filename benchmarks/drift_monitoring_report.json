@@ -1,0 +1,114 @@
+{
+  "monitoring_phase": "Phase 6: PSI Covariate Drift Audit",
+  "timestamp": "2026-12-11T13:51:54.193701+00:00",
+  "reference_rows": 40000,
+  "oot_rows": 10000,
+  "features_checked": 25,
+  "drift_alerts_count": 1,
+  "drift_alerts": [
+    "tx_monetary_total"
+  ],
+  "retraining_recommended": true,
+  "feature_psi_breakdown": {
+    "city": {
+      "psi": 0.00048,
+      "status": "OK"
+    },
+    "city_freq": {
+      "psi": 0.00043,
+      "status": "OK"
+    },
+    "registered_via": {
+      "psi": 0.00035,
+      "status": "OK"
+    },
+    "gender_encoded": {
+      "psi": 6e-05,
+      "status": "OK"
+    },
+    "age_imputed": {
+      "psi": 0.00105,
+      "status": "OK"
+    },
+    "is_age_outlier": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "tenure_days": {
+      "psi": 0.0104,
+      "status": "OK"
+    },
+    "tx_frequency": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "tx_monetary_total": {
+      "psi": 1.43814,
+      "status": "DRIFT_ALERT"
+    },
+    "tx_arpu_mean": {
+      "psi": 0.01066,
+      "status": "OK"
+    },
+    "tx_discount_elasticity_mean": {
+      "psi": 0.01227,
+      "status": "OK"
+    },
+    "auto_renew_ratio": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "latest_is_auto_renew": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "auto_renew_volatility": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "has_previously_cancelled": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "latest_plan_is_short_term": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "days_since_last_tx": {
+      "psi": 0.15056,
+      "status": "MODERATE_SHIFT"
+    },
+    "days_until_expiration": {
+      "psi": 0.09307,
+      "status": "OK"
+    },
+    "mean_daily_secs_30d": {
+      "psi": 0.00416,
+      "status": "OK"
+    },
+    "mean_daily_secs_7d": {
+      "psi": 0.00064,
+      "status": "OK"
+    },
+    "usage_velocity_7_30": {
+      "psi": 0.1077,
+      "status": "MODERATE_SHIFT"
+    },
+    "active_days_30d": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "inactivity_days_30d": {
+      "psi": 0.0,
+      "status": "OK"
+    },
+    "completion_ratio_30d": {
+      "psi": 0.0116,
+      "status": "OK"
+    },
+    "diversity_ratio_30d": {
+      "psi": 0.01067,
+      "status": "OK"
+    }
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "pipeline_phase": "Phase 4: TreeSHAP Explainability",
+  "timestamp": "2026-12-11T13:51:52.631851+00:00",
+  "sample_size_global": 500,
+  "global_shap_compute_seconds": 0.1255,
+  "single_request_shap_p50_ms": 1.136,
+  "single_request_shap_p95_ms": 1.241,
+  "top_10_global_drivers": [
+    {
+      "feature": "auto_renew_ratio",
+      "mean_abs_shap": 1.2237
+    },
+    {
+      "feature": "usage_velocity_7_30",
+      "mean_abs_shap": 0.7304
+    },
+    {
+      "feature": "age_imputed",
+      "mean_abs_shap": 0.5216
+    },
+    {
+      "feature": "tx_monetary_total",
+      "mean_abs_shap": 0.4161
+    },
+    {
+      "feature": "has_previously_cancelled",
+      "mean_abs_shap": 0.3878
+    },
+    {
+      "feature": "mean_daily_secs_7d",
+      "mean_abs_shap": 0.3183
+    },
+    {
+      "feature": "tenure_days",
+      "mean_abs_shap": 0.1903
+    },
+    {
+      "feature": "latest_is_auto_renew",
+      "mean_abs_shap": 0.1799
+    },
+    {
+      "feature": "tx_arpu_mean",
+      "mean_abs_shap": 0.0913
+    },
+    {
+      "feature": "days_until_expiration",
+      "mean_abs_shap": 0.0827
+    }
+  ]
+}
