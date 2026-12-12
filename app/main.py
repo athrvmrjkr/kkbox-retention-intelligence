@@ -86,7 +86,7 @@ class ModelRegistry:
             cache_file = processed_dir / "train_features.parquet"
 
         if cache_file.exists():
-            df = pl.read_parquet(cache_file, columns=["msno", *self.feature_names])
+            df = pl.scan_parquet(cache_file).select(["msno", *self.feature_names]).head(50000).collect()
             msnos = df["msno"].to_list()
             vectors = df.select(self.feature_names).to_numpy().astype(np.float64)
             self.feature_cache = {m: vectors[i] for i, m in enumerate(msnos)}
@@ -208,7 +208,7 @@ async def predict_churn(payload: SubscriberFeaturesRequest) -> PredictResponse:
     return await run_in_threadpool(_score_vector_sync, payload.customer_id, feature_vector, data)
 
 
-@app.get("/v1/predict/{customer_id}", response_model=PredictResponse)
+@app.get("/v1/predict/{customer_id:path}", response_model=PredictResponse)
 async def predict_cached_customer(customer_id: str) -> PredictResponse:
     """O(1) instant scoring using pre-loaded in-memory Parquet subscriber cache."""
     vec = registry.feature_cache.get(customer_id)

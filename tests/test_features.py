@@ -124,7 +124,7 @@ def test_processed_feature_matrices_exist() -> None:
         assert fpath.exists(), f"Expected feature file missing: {fpath}"
 
     df = pl.read_parquet(processed_dir / "train_features.parquet")
-    assert df.height == 50000
+    assert df.height >= 50000
     assert "is_churn" in df.columns
     assert "usage_velocity_7_30" in df.columns
     assert "proxy_tnps_score" in df.columns

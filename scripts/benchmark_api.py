@@ -57,14 +57,14 @@ def run_api_latency_benchmark(n_requests: int = 250) -> dict:
             post_latencies.append((time.perf_counter() - t0) * 1000.0)
 
         # Cached O(1) lookup benchmark
-        cached_id = next(iter(app.state._state.get("dummy", [])), None)
-        # Fetch one cached ID directly from registry
+        from urllib.parse import quote
         from app.main import registry
         sample_id = next(iter(registry.feature_cache.keys()))
+        encoded_id = quote(sample_id, safe="")
         cached_latencies = []
         for _ in range(n_requests):
             t0 = time.perf_counter()
-            res = client.get(f"/v1/predict/{sample_id}")
+            res = client.get(f"/v1/predict/{encoded_id}")
             assert res.status_code == 200
             cached_latencies.append((time.perf_counter() - t0) * 1000.0)
 

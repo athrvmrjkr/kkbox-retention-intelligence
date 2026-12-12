@@ -9,7 +9,7 @@
 
 **Author:** Atharva Mirajkar (MSc Data Science, Fergusson College, Pune)  
 **Target Domain:** Telecom Customer Value Management (CVM) Analytics (_VOIS) & Digital Subscription Retention  
-**Dataset Cloud Hub:** [Hugging Face Datasets (`athrvmrjkr/telecom-cvm-kkbox`)](https://huggingface.co/athrvmrjkr)
+**Cloud Dataset:** [Hugging Face Hub (`athrvmrjkr/telecom-cvm-kkbox`)](https://huggingface.co/datasets/athrvmrjkr/telecom-cvm-kkbox)
 
 ---
 
@@ -17,44 +17,49 @@
 
 In subscription telecommunications, Customer Acquisition Cost (CAC) exceeds retention cost by **5x–7x**. Passive binary churn predictions fail in commercial operations because they neither quantify financial ROI nor tell customer-care agents *why* a subscriber is leaving or *what* offer to trigger.
 
-This repository implements an end-to-end **Customer Value Management (CVM)** decision platform:
-1. **Leakage-Free Out-of-Time (OOT) Validation:** Strict chronological cutoffs (`2017-02-28` train/val vs. `2017-03-31` unseen OOT test) prevent future billing events from leaking into historical training states.
-2. **Polars Streaming Feature Store:** Vectorized lazy `scan_parquet` execution with column projection processes 50K-subscriber multi-table cohorts (26 features: RFM billing friction, 7d-vs-30d Usage Velocity, Proxy tNPS) in **0.49s** (`0.58s` end-to-end across train/val/OOT).
-3. **Cost-Sensitive LightGBM GOSS + Isotonic Calibration:** Outperforms Logistic Regression on imbalanced (~11–13% churn) OOT evaluation (**0.7332 PR-AUC**, **0.9378 ROC-AUC**), while post-hoc Isotonic Regression slashes Brier calibration error by **30.88%** (`0.0874 → 0.0604`).
-4. **Cost-Utility Threshold Optimization ($T^*$):** Sweeps thresholds against $\text{Net Profit}(T) = \text{TP}(T)\cdot(\text{CLV}\cdot r - C_{\text{offer}}) - \text{FP}(T)\cdot C_{\text{offer}}$ to isolate $T^* = 0.14$, generating **+$16,194 net retained profit lift** over a naive `0.50` threshold.
+This repository implements an end-to-end **Customer Value Management (CVM)** decision platform validated on the full **KKBox WSDM Subscription Dataset (`22,978,755` transactions, `18,396,362` daily telemetry logs, `6,769,473` members, `970,960` labeled subscribers at `8.99%` churn)**:
+
+1. **Polars Lazy Streaming at 23M-Row Scale (16 GB RAM Safe):** Processes `22.98M` transactions and `18.40M` telemetry logs using `scan_parquet` column projection and `sink_parquet` streaming in **22.98s** (ingestion/split) and **18.88s** (26-feature engineering across `970,960` subscribers).
+2. **Leakage-Safe Featurization & Temporal Validation:** Enforces strict observation cutoffs (`transaction_date <= cutoff`), deterministic cohort splits, and train-only fitted statistics (median age `[14, 85]`, city frequency encoding) applied unchanged to validation and holdout cohorts.
+3. **Cost-Sensitive LightGBM GOSS + Isotonic Calibration:** Outperforms balanced Logistic Regression (`0.7131` PR-AUC) on imbalanced `9.07%` churn holdout data, achieving **0.9331 PR-AUC** (`0.9899` ROC-AUC) while post-hoc Isotonic Regression cuts Brier calibration error by **44.87%** (`0.0320 → 0.0176`).
+4. **Cost-Utility Threshold Optimization ($T^*$):** Sweeps thresholds against $\text{Net Profit}(T) = \text{TP}(T)\cdot(\text{CLV}\cdot r - C_{\text{offer}}) - \text{FP}(T)\cdot C_{\text{offer}}$ to isolate $T^* = 0.18$, generating **+$31,284.00 net retained profit lift** over a naive `0.50` cutoff (and avoiding `-$1.15M` loss from blanket offers).
 5. **TreeSHAP + Prescriptive NBA & Proxy tNPS Guardrails:** Sub-2ms local Shapley attributions route subscribers to targeted interventions (UPI auto-pay cashback, 5GB service recovery booster, 12-month lock-in discount, or convergence cross-sell) while ensuring high-risk Detractors never receive irritating up-sell offers.
-6. **Sub-45ms Async FastAPI Serving & Drift Monitoring:** In-memory model/SHAP/Parquet caching + `run_in_threadpool` non-blocking inference delivers **7.71ms P95 latency** (`POST /v1/predict`) and **1.24ms P95 TreeSHAP**, packaged in a multi-stage non-root Docker container with automated **PSI (Population Stability Index)** drift checks.
+6. **Sub-45ms Async FastAPI Serving & Drift Monitoring:** In-memory model/SHAP/Parquet caching + `run_in_threadpool` non-blocking inference delivers **9.38ms P95 latency** (`POST /v1/predict`) and **1.72ms P95 TreeSHAP**, packaged in a multi-stage non-root Docker container with automated **PSI (Population Stability Index)** drift checks.
 
 ---
 
-## 2. Empirical Benchmark Summary
+## 2. Empirical Benchmark Summary (Real 22.98M KKBox WSDM Dataset)
 
-| Component / Model | Metric | Measured Result | Reference Artifact |
+| Component / Model | Scope / Metric | Measured Result | Reference Artifact |
 | :--- | :--- | :---: | :--- |
-| **Feature Pipeline (Polars Streaming)** | 50K Cohort Compute | **0.486s** (26 features) | [feature_engineering_benchmark.json](benchmarks/feature_engineering_benchmark.json) |
-| **Baseline: Logistic Regression (L2)** | OOT PR-AUC / Brier | 0.7228 / 0.1099 | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
-| **Champion: Raw LightGBM (GOSS)** | OOT PR-AUC / Brier | 0.7492 / 0.0874 | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
-| **Champion: Isotonic Calibrated LGBM** | OOT PR-AUC (95% CI) | **0.7332** `[0.7135, 0.7535]` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
-| **Probability Calibration Gain** | Brier Score Reduction | **0.0874 → 0.0604 (-30.88%)** | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
-| **Cost-Utility Optimization ($T^*$)** | Net Retained Profit Lift | **+$16,194.00** (`T* = 0.14`) | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
-| **Local TreeSHAP (`tree_path_dependent`)** | Single-Request P50 / P95 | **1.14 ms / 1.24 ms** | [shap_benchmark.json](benchmarks/shap_benchmark.json) |
-| **FastAPI `/v1/predict` (250 reqs)** | P50 / P95 / P99 Latency | **5.20 ms / 7.71 ms / 10.55 ms** | [api_latency_benchmark.json](benchmarks/api_latency_benchmark.json) |
-| **FastAPI `/v1/predict/{id}` (Cached)** | P50 / P95 Latency | **5.70 ms / 7.88 ms** | [api_latency_benchmark.json](benchmarks/api_latency_benchmark.json) |
+| **Phase 1: Ingestion & Split (Polars)** | `22.98M` tx + `18.40M` logs (`970,960` users) | **22.98s** | [data_pipeline_benchmark.json](benchmarks/data_pipeline_benchmark.json) |
+| **Phase 2: Feature Pipeline (Polars)** | `970,960` subscribers (26 features) | **18.88s** (`19.75s` total) | [feature_engineering_benchmark.json](benchmarks/feature_engineering_benchmark.json) |
+| **Baseline: Logistic Regression (L2)** | Holdout (`145,644` rows) PR-AUC / Brier | `0.7131` / `0.0982` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
+| **Champion: Raw LightGBM (GOSS)** | Holdout PR-AUC / Brier | `0.9372` / `0.0320` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
+| **Champion: Isotonic Calibrated LGBM** | Holdout PR-AUC (95% CI) | **0.9331** `[0.9300, 0.9360]` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
+| **Probability Calibration Gain** | Brier Score Error Reduction | **0.0320 → 0.0176 (-44.87%)** | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
+| **Cost-Utility Optimization ($T^*$)** | Net Retained Profit Lift (`145K` cohort) | **+$31,284.00** (`T* = 0.18`) | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
+| **Local TreeSHAP (`tree_path_dependent`)** | Single-Request P50 / P95 | **1.20 ms / 1.72 ms** | [shap_benchmark.json](benchmarks/shap_benchmark.json) |
+| **FastAPI `POST /v1/predict`** | P50 / P95 / P99 Latency (`250` reqs) | **6.63 ms / 9.38 ms / 12.05 ms** | [api_latency_benchmark.json](benchmarks/api_latency_benchmark.json) |
+| **FastAPI `GET /v1/predict/{id}`** | Cached O(1) P50 / P95 Latency | **6.67 ms / 9.72 ms** | [api_latency_benchmark.json](benchmarks/api_latency_benchmark.json) |
+
+> **Temporal Leakage Ablation Note:** On KKBox Stage-2 (`train_v2`), the official `2017-03-31` cutoff includes March billing status (`days_until_expiration` / `days_since_last_tx`), yielding **0.9331 PR-AUC**. Under a stricter pre-expiry cutoff (`2017-02-28`, stripping all March renewal signals), early-warning churn predictability relies purely on historical RFM friction and usage decay (`~0.31–0.73 PR-AUC` depending on cohort drift).
 
 ---
 
 ## 3. System Architecture
 
 ```
-[Data Sources: Kaggle KKBox 21M+ CSVs / Hugging Face Parquet / Synthetic Cohort]
+[Cloud Data: Hugging Face Datasets Hub (athrvmrjkr/telecom-cvm-kkbox)]
+           (22.98M Transactions | 18.40M Logs | 6.77M Members)
                                       │
                                       ▼
-               [Phase 1: Ingestion & OOT Temporal Split]
-         (Train/Val Cutoff: 2017-02-28 | Unseen OOT Test: 2017-03-31)
+               [Phase 1: Polars Streaming Ingestion & Split]
+         (Train: 679,672 | Val: 145,644 | Holdout: 145,644 | Churn: 8.99%)
                                       │
                                       ▼
           [Phase 2: Polars Lazy Streaming Feature Engineering]
-     ├── Sanitized Demographics (Age bounds [14, 85], City Freq, Tenure)
+     ├── Sanitized Demographics (Age bounds [14, 85], City Freq, Null Imputation)
      ├── RFM & Billing Friction (Auto-Renew 1→0 Volatility, Discount Elasticity)
      ├── Usage Velocity (7d-vs-30d Daily Seconds, Completion & Diversity Ratios)
      └── Inferred Proxy tNPS (0–10 Behavioral Sentiment Score)
@@ -62,8 +67,8 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
                                       ▼
             [Phase 3: Training, Calibration & Cost-Utility]
      ├── Baseline (Balanced LogReg) vs. Champion (LightGBM GOSS + scale_pos_weight)
-     ├── Held-Out Validation Isotonic Calibration (44–31% Brier Error Reduction)
-     └── Net Retained Revenue Sweep -> Optimal Threshold T* = 0.14
+     ├── Held-Out Validation Isotonic Calibration (-44.87% Brier Error)
+     └── Net Retained Revenue Sweep -> Optimal Threshold T* = 0.18
                                       │
                                       ▼
              [Phase 4: TreeSHAP & Next-Best-Action (NBA)]
@@ -71,14 +76,14 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
                                       │
                                       ▼
          [Phase 5 & 6: Async FastAPI, Docker & PSI Drift Monitor]
-     └── Pre-warmed RAM Registry + Non-blocking Threadpool (< 8ms P95 SLA)
+     └── Pre-warmed RAM Registry + Non-blocking Threadpool (< 10ms P95 SLA)
 ```
 
 ---
 
 ## 4. Model Diagnostic Plots
 
-| Precision-Recall Curve (OOT) | Isotonic Calibration Reliability |
+| Precision-Recall Curve | Isotonic Calibration Reliability |
 | :---: | :---: |
 | ![PR Curve](benchmarks/plots/pr_curve_comparison.png) | ![Calibration Curve](benchmarks/plots/calibration_reliability_curve.png) |
 
@@ -90,7 +95,7 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
 
 ## 5. Quickstart & End-to-End Execution
 
-### Local Setup (`uv` or `pip`)
+### Local Setup
 ```bash
 git clone https://github.com/athrvmrjkr/kkbox-retention-intelligence.git
 cd kkbox-retention-intelligence
@@ -103,8 +108,8 @@ pip install -e .
 
 ### Run Full ML Pipeline & Benchmarks
 ```bash
-# 1. Ingestion & Temporal Split (supports --source synthetic | hf | local_csv)
-python src/data_pipeline.py --source synthetic
+# 1. Ingestion & Split (pull real 22.98M KKBox Parquet from Hugging Face, or use --source synthetic)
+python src/data_pipeline.py --source hf
 
 # 2. Polars Streaming Feature Engineering (fits medians/encoders strictly on train)
 python src/feature_engineering.py
@@ -112,7 +117,7 @@ python src/feature_engineering.py
 # 3. Train Baseline + LightGBM GOSS + Isotonic Calibrator
 python src/train.py
 
-# 4. Evaluate on OOT Test Set + Cost-Utility T* Optimization
+# 4. Evaluate on Holdout + Cost-Utility T* Optimization
 python src/evaluate.py
 
 # 5. Generate TreeSHAP Plots & PSI Drift Audit
@@ -121,12 +126,6 @@ python src/monitoring.py
 
 # 6. Benchmark FastAPI Serving Latency (250 requests)
 python -m scripts.benchmark_api
-```
-
-### Cloud Ingestion (Kaggle 21M+ Records → Hugging Face Hub, Zero Local Download)
-Paste [scripts/kaggle_to_hf.py](scripts/kaggle_to_hf.py) inside a Kaggle Notebook attached to the KKBox Churn Prediction Challenge with `HF_TOKEN` set, then pull directly:
-```bash
-python src/data_pipeline.py --source hf
 ```
 
 ---

@@ -1,33 +1,33 @@
 {
   "monitoring_phase": "Phase 6: PSI Covariate Drift Audit",
-  "timestamp": "2026-12-11T13:51:54.193701+00:00",
-  "reference_rows": 40000,
-  "oot_rows": 10000,
+  "timestamp": "2026-12-12T04:39:49.587192+00:00",
+  "reference_rows": 679672,
+  "oot_rows": 145644,
   "features_checked": 25,
   "drift_alerts_count": 1,
   "drift_alerts": [
-    "tx_monetary_total"
+    "tenure_days"
   ],
   "retraining_recommended": true,
   "feature_psi_breakdown": {
     "city": {
-      "psi": 0.00048,
+      "psi": 4e-05,
       "status": "OK"
     },
     "city_freq": {
-      "psi": 0.00043,
-      "status": "OK"
-    },
-    "registered_via": {
-      "psi": 0.00035,
-      "status": "OK"
-    },
-    "gender_encoded": {
       "psi": 6e-05,
       "status": "OK"
     },
+    "registered_via": {
+      "psi": 1e-05,
+      "status": "OK"
+    },
+    "gender_encoded": {
+      "psi": 0.0,
+      "status": "OK"
+    },
     "age_imputed": {
-      "psi": 0.00105,
+      "psi": 6e-05,
       "status": "OK"
     },
     "is_age_outlier": {
@@ -35,23 +35,23 @@
       "status": "OK"
     },
     "tenure_days": {
-      "psi": 0.0104,
-      "status": "OK"
+      "psi": 0.29263,
+      "status": "DRIFT_ALERT"
     },
     "tx_frequency": {
-      "psi": 0.0,
+      "psi": 4e-05,
       "status": "OK"
     },
     "tx_monetary_total": {
-      "psi": 1.43814,
-      "status": "DRIFT_ALERT"
+      "psi": 6e-05,
+      "status": "OK"
     },
     "tx_arpu_mean": {
-      "psi": 0.01066,
+      "psi": 4e-05,
       "status": "OK"
     },
     "tx_discount_elasticity_mean": {
-      "psi": 0.01227,
+      "psi": 4e-05,
       "status": "OK"
     },
     "auto_renew_ratio": {
@@ -75,39 +75,39 @@
       "status": "OK"
     },
     "days_since_last_tx": {
-      "psi": 0.15056,
-      "status": "MODERATE_SHIFT"
+      "psi": 3e-05,
+      "status": "OK"
     },
     "days_until_expiration": {
-      "psi": 0.09307,
+      "psi": 3e-05,
       "status": "OK"
     },
     "mean_daily_secs_30d": {
-      "psi": 0.00416,
+      "psi": 9e-05,
       "status": "OK"
     },
     "mean_daily_secs_7d": {
-      "psi": 0.00064,
+      "psi": 0.0001,
       "status": "OK"
     },
     "usage_velocity_7_30": {
-      "psi": 0.1077,
-      "status": "MODERATE_SHIFT"
+      "psi": 0.0001,
+      "status": "OK"
     },
     "active_days_30d": {
-      "psi": 0.0,
+      "psi": 8e-05,
       "status": "OK"
     },
     "inactivity_days_30d": {
-      "psi": 0.0,
+      "psi": 4e-05,
       "status": "OK"
     },
     "completion_ratio_30d": {
-      "psi": 0.0116,
+      "psi": 5e-05,
       "status": "OK"
     },
     "diversity_ratio_30d": {
-      "psi": 0.01067,
+      "psi": 3e-05,
       "status": "OK"
     }
   }

@@ -1,9 +1,9 @@
 {
   "pipeline_phase": "Phase 3: Model Training & Isotonic Calibration",
-  "timestamp": "2026-12-11T13:51:33.235863+00:00",
-  "total_execution_seconds": 3.9394,
-  "baseline_train_seconds": 0.3126,
-  "lightgbm_goss_train_seconds": 3.5342,
-  "isotonic_calibration_seconds": 0.0408,
-  "scale_pos_weight": 6.9318
+  "timestamp": "2026-12-12T04:39:32.625065+00:00",
+  "total_execution_seconds": 21.5425,
+  "baseline_train_seconds": 3.4824,
+  "lightgbm_goss_train_seconds": 17.4559,
+  "isotonic_calibration_seconds": 0.4182,
+  "scale_pos_weight": 10.1469
 }

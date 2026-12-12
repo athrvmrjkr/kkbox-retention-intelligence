@@ -75,11 +75,11 @@ def extract_demographic_features(
         city_freq_map = fitted_city_freq
 
     demo_df = members_cols.with_columns([
-        pl.when((pl.col("bd") < age_min) | (pl.col("bd") > age_max))
+        pl.when((pl.col("bd").is_null()) | (pl.col("bd") < age_min) | (pl.col("bd") > age_max))
         .then(1)
         .otherwise(0)
         .alias("is_age_outlier"),
-        pl.when((pl.col("bd") < age_min) | (pl.col("bd") > age_max))
+        pl.when((pl.col("bd").is_null()) | (pl.col("bd") < age_min) | (pl.col("bd") > age_max))
         .then(median_age)
         .otherwise(pl.col("bd"))
         .cast(pl.Float64)
@@ -95,7 +95,7 @@ def extract_demographic_features(
         .replace_strict(city_freq_map, default=0.01)
         .cast(pl.Float64)
         .alias("city_freq"),
-        (pl.lit(cutoff_dt) - pl.col("registration_init_time").str.strptime(pl.Date, "%Y%m%d", strict=False))
+        (pl.lit(cutoff_dt) - pl.col("registration_init_time").cast(pl.String).str.strptime(pl.Date, "%Y%m%d", strict=False))
         .dt.total_days()
         .fill_null(365)
         .cast(pl.Int64)
@@ -112,7 +112,8 @@ def extract_demographic_features(
         "is_age_outlier",
         "tenure_days",
     ])
-    return result, {"median_age": median_age, "city_freq_map": city_freq_map}
+    median_tenure = float(result["tenure_days"].median() or 365.0)
+    return result, {"median_age": median_age, "city_freq_map": city_freq_map, "median_tenure": median_tenure}
 
 
 def extract_transaction_rfm_features(
@@ -135,6 +136,10 @@ def extract_transaction_rfm_features(
             "transaction_date",
             "membership_expire_date",
             "is_cancel",
+        ])
+        .with_columns([
+            pl.col("transaction_date").cast(pl.String),
+            pl.col("membership_expire_date").cast(pl.String),
         ])
         .filter(pl.col("transaction_date") <= cutoff_date_str)
         .sort(["msno", "transaction_date"])
@@ -194,7 +199,7 @@ def extract_usage_velocity_features(
 
     logs_window = (
         lf.select(["msno", "date", "total_secs", "num_100", "num_unq"])
-        .with_columns(pl.col("date").str.strptime(pl.Date, "%Y%m%d", strict=False).alias("log_date_parsed"))
+        .with_columns(pl.col("date").cast(pl.String).str.strptime(pl.Date, "%Y%m%d", strict=False).alias("log_date_parsed"))
         .filter((pl.col("log_date_parsed") <= cutoff_dt) & (pl.col("log_date_parsed") > cutoff_30d_dt))
     )
 
@@ -271,10 +276,14 @@ def build_split_features(
     age_min: int,
     age_max: int,
     fit_stats: Optional[Dict[str, Any]] = None,
+    logs_cutoff_str: Optional[str] = None,
 ) -> Tuple[pl.DataFrame, Dict[str, Any]]:
     """Build leakage-free feature matrix for a single temporal cohort split."""
-    # Filter members to cohort before fitting training stats if train split
-    cohort_members = members_lf.join(cohort_targets.lazy().select("msno"), on="msno", how="inner")
+    targets_lf = cohort_targets.lazy().select("msno")
+    # Semi-join down to split subscribers BEFORE heavy aggregations to cap RAM usage
+    cohort_members = members_lf.join(targets_lf, on="msno", how="semi")
+    cohort_tx = obs_tx_lf.join(targets_lf, on="msno", how="semi")
+    cohort_logs = user_logs_lf.join(targets_lf, on="msno", how="semi")
 
     demo_features, stats = extract_demographic_features(
         members_df=cohort_members,
@@ -284,14 +293,38 @@ def build_split_features(
         fitted_median_age=fit_stats["median_age"] if fit_stats else None,
         fitted_city_freq=fit_stats["city_freq_map"] if fit_stats else None,
     )
-    rfm_features = extract_transaction_rfm_features(obs_tx_df=obs_tx_lf, cutoff_date_str=cutoff_date_str)
-    velocity_features = extract_usage_velocity_features(user_logs_df=user_logs_lf, cutoff_date_str=cutoff_date_str)
+    rfm_features = extract_transaction_rfm_features(obs_tx_df=cohort_tx, cutoff_date_str=cutoff_date_str)
+    velocity_features = extract_usage_velocity_features(
+        user_logs_df=cohort_logs,
+        cutoff_date_str=logs_cutoff_str or cutoff_date_str,
+    )
 
     master_df = (
         cohort_targets.join(demo_features, on="msno", how="left")
         .join(rfm_features, on="msno", how="left")
         .join(velocity_features, on="msno", how="left")
         .with_columns([
+            # Demographics fallback for subscribers missing from members table
+            pl.col("city").fill_null(-1),
+            pl.col("city_freq").fill_null(0.01),
+            pl.col("registered_via").fill_null(-1),
+            pl.col("gender_encoded").fill_null(0),
+            pl.col("age_imputed").fill_null(stats["median_age"]),
+            pl.col("is_age_outlier").fill_null(1),
+            pl.col("tenure_days").fill_null(int(stats["median_tenure"])),
+            # RFM fallback
+            pl.col("tx_frequency").fill_null(0),
+            pl.col("tx_monetary_total").fill_null(0.0),
+            pl.col("tx_arpu_mean").fill_null(0.0),
+            pl.col("tx_discount_elasticity_mean").fill_null(0.0),
+            pl.col("auto_renew_ratio").fill_null(0.0),
+            pl.col("latest_is_auto_renew").fill_null(0),
+            pl.col("auto_renew_volatility").fill_null(0),
+            pl.col("has_previously_cancelled").fill_null(0),
+            pl.col("latest_plan_is_short_term").fill_null(1),
+            pl.col("days_since_last_tx").fill_null(60),
+            pl.col("days_until_expiration").fill_null(0),
+            # Telemetry fallback for dormant users
             pl.col("mean_daily_secs_30d").fill_null(0.0),
             pl.col("mean_daily_secs_7d").fill_null(0.0),
             pl.col("usage_velocity_7_30").fill_null(1.0),
@@ -316,6 +349,16 @@ def build_feature_matrix() -> Dict[str, Any]:
 
     train_cutoff = config["temporal_validation"]["train_cutoff_date"].replace("-", "")
     test_cutoff = config["temporal_validation"]["test_cutoff_date"].replace("-", "")
+    logs_cutoff = train_cutoff
+
+    pipeline_meta_file = benchmarks_dir / "data_pipeline_benchmark.json"
+    if pipeline_meta_file.exists():
+        with open(pipeline_meta_file, "r", encoding="utf-8") as f:
+            p_meta = json.load(f)
+        train_cutoff = p_meta.get("train_cutoff_applied", train_cutoff)
+        test_cutoff = p_meta.get("oot_test_cutoff_applied", test_cutoff)
+        logs_cutoff = p_meta.get("logs_cutoff_applied", train_cutoff)
+
     age_min = config["data_quality"]["age_min_valid"]
     age_max = config["data_quality"]["age_max_valid"]
 
@@ -340,6 +383,7 @@ def build_feature_matrix() -> Dict[str, Any]:
         age_min=age_min,
         age_max=age_max,
         fit_stats=None,
+        logs_cutoff_str=logs_cutoff,
     )
     # 2. Apply learned train statistics to validation and OOT test splits
     val_df, _ = build_split_features(
@@ -351,6 +395,7 @@ def build_feature_matrix() -> Dict[str, Any]:
         age_min=age_min,
         age_max=age_max,
         fit_stats=fit_stats,
+        logs_cutoff_str=logs_cutoff,
     )
     oot_test_df, _ = build_split_features(
         cohort_targets=oot_test_targets,
@@ -361,6 +406,7 @@ def build_feature_matrix() -> Dict[str, Any]:
         age_min=age_min,
         age_max=age_max,
         fit_stats=fit_stats,
+        logs_cutoff_str=logs_cutoff,
     )
 
     # Full 50K cohort feature matrix for batch scoring / backward compatibility
