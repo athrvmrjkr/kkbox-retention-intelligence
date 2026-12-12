@@ -4,12 +4,12 @@ FROM python:3.11-slim AS builder
 
 WORKDIR /build
 
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    && rm -rf /var/lib/apt/lists/*
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
-COPY requirements.txt .
-RUN pip wheel --no-cache-dir --no-deps --wheel-dir /build/wheels -r requirements.txt
+COPY requirements-serving.txt .
+RUN pip install --no-cache-dir --upgrade pip setuptools wheel \
+    && pip install --no-cache-dir -r requirements-serving.txt
 
 
 FROM python:3.11-slim AS runtime
@@ -22,14 +22,14 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 
 WORKDIR /app
 
-COPY --from=builder /build/wheels /wheels
-RUN pip install --no-cache-dir /wheels/* && rm -rf /wheels
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
 COPY --chown=cvmuser:cvmuser configs/ configs/
 COPY --chown=cvmuser:cvmuser src/ src/
 COPY --chown=cvmuser:cvmuser app/ app/
 COPY --chown=cvmuser:cvmuser models/ models/
-COPY --chown=cvmuser:cvmuser data/processed/ data/processed/
+COPY --chown=cvmuser:cvmuser data/processed/test_features.parquet data/processed/test_features.parquet
 COPY --chown=cvmuser:cvmuser setup.py .
 
 RUN pip install --no-cache-dir --no-deps -e .

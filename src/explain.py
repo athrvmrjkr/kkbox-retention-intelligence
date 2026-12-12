@@ -20,9 +20,6 @@ from pathlib import Path
 from typing import Any, Dict, List
 
 import joblib
-import matplotlib
-matplotlib.use("Agg")
-import matplotlib.pyplot as plt
 import numpy as np
 import polars as pl
 import shap
@@ -80,6 +77,11 @@ class ChurnTreeExplainer:
 
 def generate_global_shap_artifacts(sample_size: int = 500) -> Dict[str, Any]:
     """Run global TreeSHAP summary plot and single-request latency benchmark."""
+    import matplotlib
+
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
     config = load_config()
     processed_dir = Path(config["paths"]["processed_data_dir"])
     models_dir = Path(config["paths"]["models_dir"])
