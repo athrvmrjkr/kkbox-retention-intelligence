@@ -140,7 +140,7 @@ python scripts/benchmark_temporal_ablation.py
 ## 6. FastAPI Serving & Docker Deployment
 
 ```bash
-# Run locally
+# Run locally (Interactive Decision Cockpit UI at http://127.0.0.1:8000/ and Swagger at /docs)
 uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 # Or build & run multi-stage production container

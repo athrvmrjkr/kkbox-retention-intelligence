@@ -11,7 +11,23 @@ from app.main import app
 def test_health_and_predict_contract_and_latency() -> None:
     """Verify /health, /v1/predict, /v1/explain, cached lookup, and sub-45ms P95 SLA."""
     with TestClient(app) as client:
-        # 1. Health check
+        # 1. Interactive Demo Cockpit UI & Samples
+        demo = client.get("/")
+        assert demo.status_code == 200
+        assert "Enterprise Telecom CVM Churn" in demo.text
+
+        samples_res = client.get("/v1/demo/samples")
+        assert samples_res.status_code == 200
+        samples = samples_res.json()["samples"]
+        assert len(samples) > 0
+
+        # Ensure every real cached sample passes /v1/predict schema validation
+        for sample in samples:
+            sample_payload = {"customer_id": sample["customer_id"], **sample["features"]}
+            res = client.post("/v1/predict", json=sample_payload)
+            assert res.status_code == 200
+
+        # 2. Health check
         health = client.get("/health")
         assert health.status_code == 200
         h_data = health.json()

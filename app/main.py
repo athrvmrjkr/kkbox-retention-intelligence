@@ -31,7 +31,9 @@ import numpy as np
 import polars as pl
 from fastapi import FastAPI, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import HTMLResponse
 
+from app.demo_ui import DEMO_HTML
 from app.schemas import (
     ExplainResponse,
     HealthResponse,
@@ -183,6 +185,53 @@ def _explain_vector_sync(customer_id: str, feature_vector: np.ndarray) -> Explai
         top_negative_drivers=neg_drivers,
         inference_latency_ms=latency_ms,
     )
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+@app.get("/demo", response_class=HTMLResponse, include_in_schema=False)
+async def demo_cockpit() -> HTMLResponse:
+    """Serve interactive Telecom CVM live demo cockpit UI."""
+    return HTMLResponse(content=DEMO_HTML)
+
+
+@app.get("/v1/demo/samples", include_in_schema=False)
+async def demo_samples() -> Dict[str, Any]:
+    """Return diverse cached KKBox holdout subscribers for live cockpit demos."""
+    samples: List[Dict[str, Any]] = []
+    if not registry.feature_cache:
+        return {"samples": samples}
+
+    idx_arpu = registry.feature_names.index("tx_arpu_mean")
+    idx_exp = registry.feature_names.index("days_until_expiration")
+    idx_auto = registry.feature_names.index("latest_is_auto_renew")
+
+    items = list(registry.feature_cache.items())[:250]
+    batch_X = np.vstack([vec for _, vec in items])
+    raw_probs = registry.champion_model.predict_proba(batch_X)[:, 1]
+    cal_probs = registry.calibrator.predict(raw_probs)
+
+    flagged: List[Dict[str, Any]] = []
+    retained: List[Dict[str, Any]] = []
+
+    for (cid, vec), prob_val in zip(items, cal_probs):
+        prob = float(prob_val)
+        entry = {
+            "customer_id": cid,
+            "churn_probability": round(prob, 4),
+            "label": (
+                f"{cid[:12]}... | Prob {prob*100:.1f}% | "
+                f"ARPU ${vec[idx_arpu]:.0f} | Exp {vec[idx_exp]:.0f}d | Auto={int(vec[idx_auto])}"
+            ),
+            "features": {name: float(vec[i]) for i, name in enumerate(registry.feature_names)},
+        }
+        if prob >= registry.optimal_threshold and len(flagged) < 4:
+            flagged.append(entry)
+        elif prob < registry.optimal_threshold and len(retained) < 4:
+            retained.append(entry)
+        if len(flagged) >= 4 and len(retained) >= 4:
+            break
+
+    return {"samples": flagged + retained}
 
 
 @app.get("/health", response_model=HealthResponse)
