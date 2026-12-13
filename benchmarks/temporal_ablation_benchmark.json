@@ -1,0 +1,47 @@
+{
+  "benchmark_name": "Temporal Leakage & Observation Cutoff Ablation (970,960 KKBox Cohort)",
+  "timestamp": "2026-12-12T11:35:22.636606+00:00",
+  "regimes": [
+    {
+      "regime": "1_early_warning_pre_march_rfm_only",
+      "transaction_cutoff": "20170228",
+      "logs_cutoff": "20170228",
+      "holdout_rows": 145644,
+      "holdout_churn_rate": 0.0907,
+      "calibrated_pr_auc": 0.6732,
+      "calibrated_roc_auc": 0.9057,
+      "raw_brier_score": 0.1019,
+      "calibrated_brier_score": 0.0463,
+      "optimal_threshold_t_star": 0.16,
+      "profit_lift_vs_default_0_50": 83715.0,
+      "elapsed_seconds": 24.31
+    },
+    {
+      "regime": "2_pre_renewal_billing_plus_march_velocity",
+      "transaction_cutoff": "20170228",
+      "logs_cutoff": "20170331",
+      "holdout_rows": 145644,
+      "holdout_churn_rate": 0.0907,
+      "calibrated_pr_auc": 0.7434,
+      "calibrated_roc_auc": 0.9367,
+      "raw_brier_score": 0.0875,
+      "calibrated_brier_score": 0.0394,
+      "optimal_threshold_t_star": 0.21,
+      "profit_lift_vs_default_0_50": 36243.0,
+      "elapsed_seconds": 21.64
+    },
+    {
+      "regime": "3_official_kkbox_stage2_cutoff_20170331",
+      "transaction_cutoff": "20170331",
+      "logs_cutoff": "20170331",
+      "holdout_rows": 145644,
+      "holdout_churn_rate": 0.0907,
+      "calibrated_pr_auc": 0.9331,
+      "calibrated_roc_auc": 0.9899,
+      "raw_brier_score": 0.032,
+      "calibrated_brier_score": 0.0176,
+      "optimal_threshold_t_star": 0.18,
+      "profit_lift_vs_default_0_50": 31284.0
+    }
+  ]
+}

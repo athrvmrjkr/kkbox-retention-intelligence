@@ -33,7 +33,8 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
 | Component / Model | Scope / Metric | Measured Result | Reference Artifact |
 | :--- | :--- | :---: | :--- |
 | **Phase 1: Ingestion & Split (Polars)** | `22.98M` tx + `18.40M` logs (`970,960` users) | **22.98s** | [data_pipeline_benchmark.json](benchmarks/data_pipeline_benchmark.json) |
-| **Phase 2: Feature Pipeline (Polars)** | `970,960` subscribers (26 features) | **18.88s** (`19.75s` total) | [feature_engineering_benchmark.json](benchmarks/feature_engineering_benchmark.json) |
+| **Phase 2: Polars vs. Pandas (`50K` Real KKBox)** | `50K` users (`840K` tx + `696K` logs) | **0.413s vs. 2.334s** (**5.65x faster**, `-82.3%`) | [polars_vs_pandas_benchmark.json](benchmarks/polars_vs_pandas_benchmark.json) |
+| **Phase 2: Full Feature Pipeline (Polars)** | `970,960` subscribers (26 features) | **18.88s** (`19.75s` total) | [feature_engineering_benchmark.json](benchmarks/feature_engineering_benchmark.json) |
 | **Baseline: Logistic Regression (L2)** | Holdout (`145,644` rows) PR-AUC / Brier | `0.7131` / `0.0982` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
 | **Champion: Raw LightGBM (GOSS)** | Holdout PR-AUC / Brier | `0.9372` / `0.0320` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
 | **Champion: Isotonic Calibrated LGBM** | Holdout PR-AUC (95% CI) | **0.9331** `[0.9300, 0.9360]` | [evaluation_metrics.json](benchmarks/evaluation_metrics.json) |
@@ -43,7 +44,11 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
 | **FastAPI `POST /v1/predict`** | P50 / P95 / P99 Latency (`250` reqs) | **6.63 ms / 9.38 ms / 12.05 ms** | [api_latency_benchmark.json](benchmarks/api_latency_benchmark.json) |
 | **FastAPI `GET /v1/predict/{id}`** | Cached O(1) P50 / P95 Latency | **6.67 ms / 9.72 ms** | [api_latency_benchmark.json](benchmarks/api_latency_benchmark.json) |
 
-> **Temporal Leakage Ablation Note:** On KKBox Stage-2 (`train_v2`), the official `2017-03-31` cutoff includes March billing status (`days_until_expiration` / `days_since_last_tx`), yielding **0.9331 PR-AUC**. Under a stricter pre-expiry cutoff (`2017-02-28`, stripping all March renewal signals), early-warning churn predictability relies purely on historical RFM friction and usage decay (`~0.31–0.73 PR-AUC` depending on cohort drift).
+> **Temporal Leakage & Observation Cutoff Ablation (`145,644` OOT Holdout, `9.07%` Churn):**  
+> Verified across three strict chronological cutoffs in [temporal_ablation_benchmark.json](benchmarks/temporal_ablation_benchmark.json):  
+> 1. **Pre-March Early Warning (`tx <= 2017-02-28`, `logs <= 2017-02-28`):** **`0.6732` PR-AUC** (`0.9057` ROC-AUC, `0.0463` Brier, `+$83,715.00` profit lift at $T^*=0.16$) — zero March signals.  
+> 2. **Pre-Renewal Billing + March 7d-vs-30d Velocity (`tx <= 2017-02-28`, `logs <= 2017-03-31`):** **`0.7434` PR-AUC** (`0.9367` ROC-AUC, `0.0394` Brier, `+$36,243.00` lift at $T^*=0.21$) — proves **`+0.0702` PR-AUC lift** purely from usage decay prior to March billing updates.  
+> 3. **Official KKBox Stage-2 Cutoff (`tx <= 2017-03-31`, `logs <= 2017-03-31`):** **`0.9331` PR-AUC** (`0.9899` ROC-AUC, `0.0176` Brier, `+$31,284.00` lift at $T^*=0.18$).
 
 ---
 
@@ -124,8 +129,10 @@ python src/evaluate.py
 python src/explain.py
 python src/monitoring.py
 
-# 6. Benchmark FastAPI Serving Latency (250 requests)
+# 6. Benchmark FastAPI Serving Latency (250 requests) & Reproducible Ablations
 python -m scripts.benchmark_api
+python scripts/benchmark_polars_vs_pandas.py
+python scripts/benchmark_temporal_ablation.py
 ```
 
 ---

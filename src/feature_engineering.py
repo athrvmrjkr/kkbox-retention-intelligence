@@ -420,7 +420,7 @@ def build_feature_matrix() -> Dict[str, Any]:
 
     elapsed_time = time.perf_counter() - start_time
     logger.info(
-        "Phase 2 complete in %.4fs (50K cohort feature compute=%.4fs, cols=%d).",
+        "Phase 2 complete in %.4fs (cohort feature compute=%.4fs, cols=%d).",
         elapsed_time,
         feat_compute_secs,
         full_cohort_df.width,
@@ -431,7 +431,7 @@ def build_feature_matrix() -> Dict[str, Any]:
         "pipeline_phase": "Phase 2: Streaming Domain Feature Engineering",
         "timestamp": datetime.now(timezone.utc).isoformat(),
         "execution_time_seconds": round(elapsed_time, 4),
-        "feature_compute_seconds_50k": round(feat_compute_secs, 4),
+        "feature_compute_seconds": round(feat_compute_secs, 4),
         "total_rows": full_cohort_df.height,
         "train_split_rows": train_df.height,
         "val_split_rows": val_df.height,

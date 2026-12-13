@@ -1,0 +1,14 @@
+{
+  "benchmark_name": "50K Real KKBox Cohort: Polars Streaming vs. Pandas Eager",
+  "timestamp": "2026-12-12T11:33:41.511496+00:00",
+  "cohort_subscribers": 50000,
+  "cohort_transactions": 840400,
+  "cohort_user_logs": 695672,
+  "total_features": 26,
+  "pandas_eager_seconds": 2.3343,
+  "polars_streaming_seconds": 0.413,
+  "speedup_multiplier": 5.65,
+  "latency_reduction_pct": 82.31,
+  "pandas_py_tracemalloc_mb": 229.23,
+  "polars_py_tracemalloc_mb": 0.04
+}
