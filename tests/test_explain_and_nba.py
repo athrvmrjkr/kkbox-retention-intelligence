@@ -50,6 +50,24 @@ def test_nba_upsells_healthy_promoter() -> None:
     assert decision.recommended_action == "ACTION_UPSELL_FAMILY_BUNDLE"
 
 
+def test_nba_respects_cost_utility_threshold_below_030() -> None:
+    """Every subscriber >= T* (0.18) must trigger retention, never ACTION_NONE or upsell."""
+    decision = recommend_next_best_action(
+        churn_probability=0.22,
+        features={
+            "tx_arpu_mean": 199.0,
+            "tx_monetary_total": 600.0,
+            "proxy_tnps_score": 9.2,
+            "latest_plan_is_short_term": 1,
+        },
+        top_risk_factors=[{"feature": "days_until_expiration", "shap_value": 0.31}],
+        optimal_threshold=0.18,
+    )
+    assert decision.risk_tier == "MEDIUM"
+    assert decision.recommended_action == "ACTION_LOCKIN_ANNUAL_DISCOUNT"
+    assert "UPSELL" not in decision.recommended_action
+
+
 def test_psi_drift_thresholds() -> None:
     """Verify PSI detects identical distributions (~0) vs shifted distributions (>0.25)."""
     rng = np.random.default_rng(42)

@@ -58,10 +58,10 @@ CONTRACT_DRIVERS = {
 
 
 def classify_risk_tier(churn_probability: float, optimal_threshold: float = 0.35) -> str:
-    """Map calibrated churn probability to business risk tier."""
+    """Map calibrated churn probability to business risk tier anchored on T*."""
     if churn_probability >= 0.65:
         return "HIGH"
-    if churn_probability >= max(0.30, optimal_threshold):
+    if churn_probability >= optimal_threshold:
         return "MEDIUM"
     return "LOW"
 
