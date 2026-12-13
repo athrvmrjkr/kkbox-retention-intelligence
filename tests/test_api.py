@@ -14,8 +14,8 @@ def test_health_and_predict_contract_and_latency() -> None:
         # 1. Interactive Demo Cockpit UI, Summary, Plots & Samples
         demo = client.get("/")
         assert demo.status_code == 200
-        assert "Enterprise Telecom CVM Churn" in demo.text
-        assert "Animated Architecture Flow" in demo.text
+        assert "Enterprise Telecom CVM" in demo.text
+        assert "Live Architecture Flow Visualizer" in demo.text
 
         summary_res = client.get("/v1/demo/summary")
         assert summary_res.status_code == 200
