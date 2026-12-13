@@ -11,10 +11,20 @@ from app.main import app
 def test_health_and_predict_contract_and_latency() -> None:
     """Verify /health, /v1/predict, /v1/explain, cached lookup, and sub-45ms P95 SLA."""
     with TestClient(app) as client:
-        # 1. Interactive Demo Cockpit UI & Samples
+        # 1. Interactive Demo Cockpit UI, Summary, Plots & Samples
         demo = client.get("/")
         assert demo.status_code == 200
         assert "Enterprise Telecom CVM Churn" in demo.text
+        assert "Animated Architecture Flow" in demo.text
+
+        summary_res = client.get("/v1/demo/summary")
+        assert summary_res.status_code == 200
+        s_data = summary_res.json()
+        assert s_data["evaluation"]["calibrated_lightgbm_goss"]["pr_auc"] > 0.9
+        assert len(s_data["available_plots"]) == 4
+
+        plot_res = client.get("/benchmarks/plots/pr_curve_comparison.png")
+        assert plot_res.status_code == 200
 
         samples_res = client.get("/v1/demo/samples")
         assert samples_res.status_code == 200

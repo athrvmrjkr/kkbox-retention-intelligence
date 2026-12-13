@@ -9,6 +9,5 @@ data/raw/
 data/processed/*
 !data/processed/test_features.parquet
 notebooks/
-benchmarks/
 devnotes.txt
 *.log

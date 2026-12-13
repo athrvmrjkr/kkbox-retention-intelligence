@@ -32,6 +32,7 @@ import polars as pl
 from fastapi import FastAPI, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 from app.demo_ui import DEMO_HTML
 from app.schemas import (
@@ -44,6 +45,7 @@ from app.schemas import (
 from src.explain import ChurnTreeExplainer
 from src.feature_engineering import load_config
 from src.nba_engine import recommend_next_best_action
+from src.summary import load_project_summary
 
 logging.basicConfig(
     level=logging.INFO,
@@ -114,6 +116,10 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+
+plots_dir = Path("benchmarks/plots")
+if plots_dir.exists():
+    app.mount("/benchmarks/plots", StaticFiles(directory=str(plots_dir)), name="benchmark_plots")
 
 
 def _compute_proxy_tnps(payload_dict: Dict[str, Any]) -> float:
@@ -232,6 +238,12 @@ async def demo_samples() -> Dict[str, Any]:
             break
 
     return {"samples": flagged + retained}
+
+
+@app.get("/v1/demo/summary", include_in_schema=False)
+async def demo_summary() -> Dict[str, Any]:
+    """Return full verified evaluation benchmarks and project summary telemetry."""
+    return load_project_summary()
 
 
 @app.get("/health", response_model=HealthResponse)

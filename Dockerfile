@@ -29,6 +29,7 @@ COPY --chown=cvmuser:cvmuser configs/ configs/
 COPY --chown=cvmuser:cvmuser src/ src/
 COPY --chown=cvmuser:cvmuser app/ app/
 COPY --chown=cvmuser:cvmuser models/ models/
+COPY --chown=cvmuser:cvmuser benchmarks/ benchmarks/
 COPY --chown=cvmuser:cvmuser data/processed/test_features.parquet data/processed/test_features.parquet
 COPY --chown=cvmuser:cvmuser setup.py .
 
