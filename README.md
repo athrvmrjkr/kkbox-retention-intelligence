@@ -5,7 +5,7 @@
 [![Engine: LightGBM GOSS](https://img.shields.io/badge/algorithm-LightGBM%20GOSS-green.svg)](https://lightgbm.readthedocs.io/)
 [![Explainability: TreeSHAP](https://img.shields.io/badge/XAI-TreeSHAP-red.svg)](https://shap.readthedocs.io/)
 [![Framework: FastAPI](https://img.shields.io/badge/serving-FastAPI-009688.svg)](https://fastapi.tiangolo.com)
-[![Tests: 13 Passed](https://img.shields.io/badge/tests-13%20passed-brightgreen.svg)](#verification--tests)
+[![Tests: 14 Passed](https://img.shields.io/badge/tests-14%20passed-brightgreen.svg)](#8-verification--tests)
 
 **Author:** Atharva Mirajkar (MSc Data Science, Fergusson College, Pune)  
 **Target Domain:** Telecom Customer Value Management (CVM) Analytics (_VOIS) & Digital Subscription Retention  
@@ -86,7 +86,70 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
 
 ---
 
-## 4. Model Diagnostic Plots
+## 4. Dataset Schema & Categorized Feature Catalog
+
+All raw tables are hosted as Snappy-compressed Parquet on Hugging Face (`athrvmrjkr/telecom-cvm-kkbox`), converted directly from KKBox WSDM via [scripts/kaggle_to_hf.py](scripts/kaggle_to_hf.py) and transformed into `26` leakage-safe features in [src/feature_engineering.py](src/feature_engineering.py).
+
+### 4.1 Raw Source Features Across the Full Dataset Pool
+
+| Source Table | Scale | Date Span | Exact Columns & Data Types |
+| :--- | :---: | :---: | :--- |
+| **`targets.parquet`** (`train_v2`) | `970,960` rows (`8.99%` churn) | April 2017 churn | `msno` (`String`), `is_churn` (`Int64`) |
+| **`members.parquet`** (`members_v3`) | `6,769,473` rows | Static profile | `msno` (`String`), `city` (`Int64`), `bd` (`Int64`, age with outliers), `gender` (`String`), `registered_via` (`Int64`), `registration_init_time` (`String`, `%Y%m%d`) |
+| **`transactions.parquet`** (`transactions` + `_v2`) | `22,978,755` rows | `20150101` → `20170331` | `msno` (`String`), `payment_method_id` (`Int64`), `payment_plan_days` (`Int64`), `plan_list_price` (`Int64`), `actual_amount_paid` (`Int64`), `is_auto_renew` (`Int64`), `transaction_date` (`String`), `membership_expire_date` (`String`), `is_cancel` (`Int64`) |
+| **`user_logs.parquet`** (`user_logs_v2`, daily agg) | `18,396,362` rows | `20170301` → `20170331` | `msno` (`String`), `date` (`String`), `total_secs` (`Float64`), `num_100` (`Int64`), `num_unq` (`Int64`) |
+
+> *Note:* Raw `payment_method_id` is preserved in `transactions.parquet`, while Polars column projection selects the 8 billing/churn columns needed during RFM aggregation.
+
+### 4.2 Categorized Engineered Features (`26` Total)
+
+**`25` Model Features** feed Logistic Regression & LightGBM GOSS; **`1` Policy Feature** (`proxy_tnps_score`) is held out from `NON_FEATURE_COLS` in [src/train.py](src/train.py) and reserved exclusively for Next-Best-Action guardrails in [src/nba_engine.py](src/nba_engine.py).
+
+#### Category A — Sanitized Demographics & Tenure (`7` Model Features · Fit Strictly on Train)
+| Feature | Definition / Formula | Null / Outlier Handling |
+| :--- | :--- | :--- |
+| `city` | Numeric geographic city code | Fallback `-1` if absent from `members` |
+| `city_freq` | Train-fitted city prevalence ratio (`count / N_train`) | Unseen/missing mapped to `0.01` |
+| `registered_via` | Acquisition / signup channel ID | Fallback `-1` if missing |
+| `gender_encoded` | Ordinal encoding (`male=1`, `female=2`, null/other=`0`) | Default `0` |
+| `age_imputed` | Validated `bd` inside `[14, 85]` | Outliers/nulls imputed with train median (`28.0`) |
+| `is_age_outlier` | Binary anomaly flag (`1` if `bd < 14`, `bd > 85`, or null) | `1` if missing from `members` |
+| `tenure_days` | `(cutoff_dt - registration_init_time)` in days | Fallback train median tenure (`365` baseline) |
+
+#### Category B — RFM & Billing Friction (`11` Model Features · `transaction_date <= cutoff`)
+| Feature | Definition / Formula | CVM Signal |
+| :--- | :--- | :--- |
+| `tx_frequency` | Count of historical billing events per `msno` | Purchase frequency (RFM-F) |
+| `tx_monetary_total` | Cumulative `actual_amount_paid` | Historical CLV / Monetary spend (RFM-M) |
+| `tx_arpu_mean` | Mean `actual_amount_paid` per transaction | Average Revenue Per User (CLV tiering) |
+| `tx_discount_elasticity_mean` | Mean `(plan_list_price - actual_amount_paid) / (plan_list_price + 1e-5)` | Promo dependency & price sensitivity |
+| `auto_renew_ratio` | Historical fraction of `is_auto_renew == 1` events | Billing payment stability |
+| `latest_is_auto_renew` | Latest transaction `is_auto_renew` (`0` / `1`) | Active involuntary churn trigger |
+| `auto_renew_volatility` | Sum of `is_auto_renew` `1 → 0` drops via `shift(1).over("msno")` | Friction / payment failure signal |
+| `has_previously_cancelled` | `max(is_cancel)` across observation window | Explicit churn intent history |
+| `latest_plan_is_short_term` | `1` if latest `payment_plan_days <= 30`, else `0` | Month-to-month fragility vs. 180d+ lock-in |
+| `days_since_last_tx` | `(cutoff_dt - max(transaction_date))` in days | Transaction recency (RFM-R) |
+| `days_until_expiration` | `(max(membership_expire_date) - cutoff_dt)` in days | Remaining paid entitlement runway |
+
+#### Category C — 7d-vs-30d Usage Velocity & Engagement (`7` Model Features · `date <= cutoff`)
+| Feature | Definition / Formula | CVM Signal |
+| :--- | :--- | :--- |
+| `mean_daily_secs_30d` | Mean daily `total_secs` across trailing 30d | Baseline engagement depth |
+| `mean_daily_secs_7d` | Mean daily `total_secs` across trailing 7d | Recent consumption intensity |
+| `usage_velocity_7_30` | `(mean_daily_secs_7d + 1e-4) / (mean_daily_secs_30d + 1e-4)` | Silent churn detector (`< 0.35` = acute drop) |
+| `active_days_30d` | Active logged days in trailing 30-day window | Habit frequency |
+| `inactivity_days_30d` | `clip(30 - active_days_30d, 0, 30)` | Dormancy severity |
+| `completion_ratio_30d` | `total_num_100_30d / (total_secs_30d / 180.0 + 1e-4)` | Session satisfaction / quality proxy |
+| `diversity_ratio_30d` | `total_num_unq_30d / (total_secs_30d / 180.0 + 1e-4)` | Catalog breadth & stickiness |
+
+#### Category D — Behavioral Sentiment / NBA Policy Feature (`1` Guardrail Feature)
+| Feature | Definition / Formula | Operational Role |
+| :--- | :--- | :--- |
+| `proxy_tnps_score` | Clipped `[0, 10]` score starting at `8.0`: `-2.5` if `latest_is_auto_renew == 0`, `-3.0` if `active_days_30d > 0 & usage_velocity_7_30 < 0.35`, `-3.5` if `has_previously_cancelled == 1`, `+1.0` if `tenure_days > 730`, `+1.0` if `completion_ratio_30d > 0.75` | Segments `Detractor (<=6.0)`, `Passive (<9.0)`, `Promoter (>=9.0)` inside [src/nba_engine.py](src/nba_engine.py); enforces **0 up-sells to Detractors** |
+
+---
+
+## 5. Model Diagnostic Plots
 
 | Precision-Recall Curve | Isotonic Calibration Reliability |
 | :---: | :---: |
@@ -98,7 +161,7 @@ This repository implements an end-to-end **Customer Value Management (CVM)** dec
 
 ---
 
-## 5. Quickstart & End-to-End Execution
+## 6. Quickstart & End-to-End Execution
 
 ### Local Setup
 ```bash
@@ -133,11 +196,14 @@ python src/monitoring.py
 python -m scripts.benchmark_api
 python scripts/benchmark_polars_vs_pandas.py
 python scripts/benchmark_temporal_ablation.py
+
+# 7. Print Executive CLI Project Summary
+python project_summary.py
 ```
 
 ---
 
-## 6. FastAPI Serving & Docker Deployment
+## 7. FastAPI Serving & Docker Deployment
 
 ```bash
 # Run locally (Interactive Decision Cockpit UI at http://127.0.0.1:8000/ and Swagger at /docs)
@@ -165,13 +231,13 @@ curl -X POST "http://127.0.0.1:8000/v1/predict" \
 
 ---
 
-## 7. Verification & Tests
+## 8. Verification & Tests
 
 ```bash
 python -m pytest
-# 13 passed: temporal leakage checks, train-only featurization, Proxy tNPS,
-# NBA Detractor guardrails, PSI drift thresholds, and FastAPI sub-45ms P95 SLA.
+# 14 passed: temporal leakage checks, train-only featurization, Proxy tNPS,
+# NBA T* threshold alignment & Detractor guardrails, PSI drift, and FastAPI sub-45ms P95 SLA.
 ```
 
-## 8. License
+## 9. License
 MIT License.
